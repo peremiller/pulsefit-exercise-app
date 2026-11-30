@@ -132,3 +132,18 @@ test("silently rejected storage write reports failure and retains the last confi
   assert.equal(store.saveMany({pf_favorites:["new"]}),true);
   assert.equal(data.get("pf_favorites"),'["new"]');
 });
+
+
+test("serialized invalid values cannot replace valid observed records", () => {
+  const { io, data } = browserStore({ pf_completed_movements: "2", pf_favorites: '["old"]' });
+  const store = createSafeStorage(() => io);
+  store.read("pf_completed_movements", 0);
+  store.read("pf_favorites", []);
+  assert.equal(store.saveMany({ pf_completed_movements: NaN, pf_favorites: ["new"] }), false);
+  assert.equal(data.get("pf_completed_movements"), "2");
+  assert.equal(data.get("pf_favorites"), '["new"]');
+  assert.equal(store.saveMany({ pf_favorites: new Array(1) }), false);
+  assert.equal(data.get("pf_favorites"), '["new"]');
+  assert.equal(store.saveMany({ pf_completed_movements: 3 }), true);
+  assert.equal(data.get("pf_completed_movements"), "3");
+});
