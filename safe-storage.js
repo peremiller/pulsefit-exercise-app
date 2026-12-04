@@ -17,12 +17,16 @@ function compatible(key, value, fallback) {
 
 export function createSafeStorage(getStorage) {
   const protectedKeys = new Set();
+  const fallbacks = new Map(); // Loader schema for each observed key.
+  const observed = new Map(); // Last raw value read or successfully saved in this tab.
   let inaccessible = false;
   return {
     read(key, fallback) {
       let raw;
       try { raw = getStorage().getItem(key); }
       catch { inaccessible = true; return fallback; }
+      observed.set(key, raw);
+      fallbacks.set(key, fallback);
       if (raw === null) return fallback;
       try {
         const parsed = JSON.parse(raw);
@@ -36,8 +40,30 @@ export function createSafeStorage(getStorage) {
       let allSaved = true;
       for (const [key, value] of Object.entries(entries)) {
         if (protectedKeys.has(key)) { allSaved = false; continue; }
-        try { getStorage().setItem(key, JSON.stringify(value)); }
-        catch { inaccessible = true; allSaved = false; }
+        try {
+          // A circular object or BigInt is not a storage failure. Refuse only
+          // that value; keep the remaining independent progress saveable.
+          let encoded;
+          try { encoded = JSON.stringify(value); }
+          catch { allSaved = false; continue; }
+          if (typeof encoded !== "string") { allSaved = false; continue; }
+          // Do not persist a serialized record that the matching loader rejects.
+          if (fallbacks.has(key) && !compatible(key, JSON.parse(encoded), fallbacks.get(key))) {
+            allSaved = false;
+            continue;
+          }
+          const storage = getStorage();
+          // Another tab may have modified this record after our initial read.
+          // Preserve its bytes instead of overwriting unseen newer work.
+          if (observed.has(key) && storage.getItem(key) !== observed.get(key)) {
+            protectedKeys.add(key);
+            allSaved = false;
+            continue;
+          }
+          storage.setItem(key, encoded);
+          if (storage.getItem(key) !== encoded) { allSaved = false; continue; }
+          observed.set(key, encoded);
+        } catch { inaccessible = true; allSaved = false; }
       }
       return allSaved;
     },
