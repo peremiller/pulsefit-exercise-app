@@ -1025,7 +1025,7 @@ const init = () => {
     // Check the production shell while idle. Leave timers and unfinished forms alone.
     const bundle = document.querySelector('script[type="module"][src]')?.getAttribute("src");
     const idle = () => !document.hidden && navigator.onLine && !document.querySelector("dialog[open]") &&
-      ![...document.querySelectorAll("input:not([type=checkbox])")].some(input => input.value !== input.defaultValue);
+      ![...document.querySelectorAll("input:not([type=checkbox]):not(#dailyScheduleDate):not(#pulseMealDate)")].some(input => input.value !== input.defaultValue);
     setInterval(async () => {
       if (!bundle || !idle()) return;
       try {
