@@ -1,4 +1,4 @@
-import { mountDailySchedule } from "./daily-schedule.mjs";
+import { mountDailySchedule, parseDay, createScheduleStore, activitiesFor } from "./daily-schedule.mjs";
 // Sunday-based calendar in Philippine time. UTC arithmetic is used only on date labels.
 const DAY = 86400000;
 const START = Date.UTC(2027, 0, 3);
@@ -92,6 +92,21 @@ export function mountMovementRhythm() {
     </ul><p>Rest is a valuable part of the routine. Seek medical attention for persistent or worsening pain.</p></aside>
     <p class="muted">A fresh combination appears each Sunday (Philippine time). The weekly planning reminder remains separate from this app.</p>`;
   const daily = mountDailySchedule({root: plan.querySelector("#dailySchedule"),todayRoot: today.querySelector("[data-daily-today-entries]"),currentDay,suggest: day=>movementWeek(weekStart(day))[new Date(day).getUTCDay()]});
+  const requested = parseDay(new URLSearchParams(location.search).get("date"));
+  if (requested !== null && location.pathname === "/plan" && location.hash === "#movementRhythm") {
+    selectedWeek = weekStart(requested);
+    daily.select(requested);
+  }
+  if (location.origin === 'https://pulsefit.ajmillertperez562.chatgpt.site' &&
+      location.hash === '#dayline-schedule' && window.parent !== window && window.top === window.parent) {
+    const dayline = 'https://dayline-planner.ajmillertperez562.chatgpt.site';
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || event.origin !== dayline) return;
+      const reply = daylineSchedule(event.data, () => localStorage);
+      if (reply) window.parent.postMessage(reply, dayline);
+    });
+    window.parent.postMessage({type:'pulsefit.ready.v1'},dayline);
+  }
   function render() {
     plan.querySelector('[data-rhythm-range]').textContent = range(selectedWeek);
     const container = plan.querySelector('[data-rhythm-days]');
@@ -133,4 +148,21 @@ export function mountMovementRhythm() {
   document.addEventListener('visibilitychange',refreshDate);
   setInterval(refreshDate,60000);
   render();
+}
+
+// A read-only view for the private planner. Do not send profile, progress,
+// record identifiers, completion status, or readiness responses.
+export function daylineSchedule(request, getStorage) {
+  if(request?.type !== 'dayline.schedule.v1' || !Array.isArray(request.dates) ||
+     request.dates.length > 10 || request.dates.some(date => parseDay(date) === null)) return null;
+  const store = createScheduleStore(getStorage);
+  const items = [...new Set(request.dates)].map(date => {
+    const day = parseDay(date);
+    const {activity, alternative} = movementWeek(weekStart(day))[new Date(day).getUTCDay()];
+    const extras = activitiesFor(store.read(),day)
+      .filter(row => row.status !== 'rest')
+      .map(({activity,time})=>({activity,time}));
+    return {date, activity, alternative, extras};
+  });
+  return {type:'pulsefit.schedule.v1', items, available:!store.blocked};
 }
