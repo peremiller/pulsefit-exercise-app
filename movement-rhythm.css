@@ -1,0 +1,19 @@
+#movementRhythm { scroll-margin-top: 92px; margin-bottom: 20px; }
+#movementToday { margin: 20px 0; }
+#movementToday a { display: inline-flex; margin-top: 8px; text-decoration: none; }
+#movementRhythm h2, #movementToday h2 { margin: 5px 0 8px; }
+.rhythm-readiness { border: 1px solid #a3b8bd; border-radius: 14px; padding: 16px; margin: 20px 0; min-width: 0; }
+.rhythm-readiness legend { font-weight: 800; padding: 0 6px; }
+.rhythm-readiness label { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 8px 0; font-weight: 600; }
+.rhythm-readiness input { width: 20px; height: 20px; accent-color: #125645; }
+.rhythm-readiness p { margin: 8px 0 0; }
+.rhythm-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.rhythm-toolbar button { min-height: 44px; }
+.rhythm-days { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 12px; margin-top: 12px; }
+.rhythm-day { border: 1px solid #a3b8bd; border-radius: 14px; padding: 15px; }
+.rhythm-day[aria-current="date"] { border: 2px solid #125645; }
+.rhythm-day h4 { font-size: 15px; margin: 0 0 8px; }
+.rhythm-day p { margin: 6px 0; line-height: 1.55; }
+.rhythm-recovery { border-top: 1px solid #a3b8bd; margin-top: 20px; padding-top: 16px; }
+.rhythm-recovery ul { padding-left: 22px; line-height: 1.7; }
+#movementRhythm :focus-visible, #movementToday :focus-visible { outline: 3px solid #067d70; outline-offset: 3px; }

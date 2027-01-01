@@ -1,3 +1,4 @@
+import { mountMovementRhythm } from "./movement-rhythm.mjs";
 import { militaryPlan } from "./military.js";
 import { connectProgress } from "./progress-sync.js";
 import { weeklyPlan } from './lee-week.js';
@@ -839,7 +840,8 @@ const goPage = (target, updateHistory = true) => {
   if (updateHistory) history.pushState({ page: valid }, "", valid === "today" ? "/" : `/${valid}`);
   if (valid === "plan" || valid === "progress") weekly.refresh();
   document.title = `${valid[0].toUpperCase() + valid.slice(1)} · PulseFit`;
-  if (valid === "plan" && location.hash === "#military") $("#military").scrollIntoView();
+  if (valid === "plan" && location.hash === "#movementRhythm") $("#movementRhythm").scrollIntoView();
+  else if (valid === "plan" && location.hash === "#military") $("#military").scrollIntoView();
   else window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
@@ -997,6 +999,7 @@ function applyProgress(data) {
 }
 
 const init = () => {
+  mountMovementRhythm();
   renderDateAndGreeting();
   renderTodaySession();
   renderStats();
