@@ -1488,3 +1488,17 @@ html :is(.tabs,.toolbar,.filter-bar,.filters,.actions,.button-row,.dialog-action
   .badge-grid { grid-template-columns: minmax(0, 1fr); }
   .milestone span { min-width: 0; overflow-wrap: anywhere; }
 }
+
+/* Keep the full range of motion visible, including feet and equipment. */
+.form-guide .media-frame { height: auto; aspect-ratio: 4 / 3; background: #101d28; }
+.form-guide .media-frame img, .exercise-image img.form-photo, #guidedImage.form-photo { object-fit: contain; }
+.form-guide .cue-overlay, .form-guide .posture-frame::after, #formExample:empty { display: none; }
+#formPositions:not([hidden]) { display: flex; gap: 8px; margin-top: 10px; }
+#formPositions button { padding: 10px 14px; background: #e9f0f3; color: #143346; border: 0; border-radius: 10px; cursor: pointer; font-weight: 600; }
+#formPositions button[aria-pressed="true"] { background: #145446; color: white; }
+#formExample, #watchDemo { font-size: 14px; margin: 10px 0 0; line-height: 1.5; }
+#watchDemo:not([hidden]) { display: inline-block; color: inherit; text-decoration: underline; }
+@media (max-width: 680px) {
+  .media-compare.form-guide { grid-template-columns: 1fr; gap: 20px; }
+  .form-guide .video-frame { aspect-ratio: 16 / 9; }
+}

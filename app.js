@@ -1,3 +1,4 @@
+import { withFormGuide } from './form-guides.js';
 import { leeWeights } from './lee-weights.js';
 import { gymDirectoryMarkup, mountGymDirectory } from './gym-recommendations.js';
 import { createSafeStorage } from './safe-storage.js';
@@ -94,8 +95,6 @@ const HOME_EXERCISES = importBodyCardExercises([
     level: "Intermediate",
     focus: "Core",
     equipment: "No equipment",
-    guideOnly: true,
-    image: "/icons/sit-up.svg",
     duration: 45,
     prescription: "2 sets × 6 reps",
     cues: ["Lie on your back with knees bent and feet flat.", "Cross your arms over your chest and curl up toward your knees.", "Lower slowly without swinging."],
@@ -251,7 +250,7 @@ const HOME_EXERCISES = importBodyCardExercises([
     prescription: "3 holds × 15–20 sec each",
     cues: ["Stack front knee over the ankle", "Keep torso tall", "Hold both hips facing forward"],
   },
-]).concat(leeWeights);
+]).concat(leeWeights).map(withFormGuide);
 
 const CHALLENGES = [
   {
@@ -422,7 +421,7 @@ const renderLeePlans = () => {
           <strong>${item.sets} × ${item.reps} · ${item.pounds} lb</strong></button></li>`).join("")}</ul>
     </article>`).join("");
   weights.querySelectorAll("[data-weight]").forEach(button => button.addEventListener("click", () => {
-    openExercise(leeWeights.find(item => item.id === button.dataset.weight));
+    openExercise(HOME_EXERCISES.find(item => item.id === button.dataset.weight));
   }));
   const grid = $("#leePlans");
   grid.innerHTML = LEE_SESSIONS.map((title, session) => `
@@ -541,8 +540,8 @@ const renderChallenges = () => {
 const exerciseCard = (exercise) => `
   <article class="exercise-card" tabindex="0" role="button" data-exercise="${exercise.id}" aria-label="Open ${exercise.name} form guide">
     <div class="exercise-image">
-      <img src="${exercise.image}" alt="${exercise.guideOnly ? `${exercise.name} movement guide` : `${exercise.name} proper posture`}" loading="lazy" />
-      <span class="exercise-media-badge"><i class="ph ${exercise.guideOnly ? "ph-book-open" : "ph-images"}"></i> ${exercise.guideOnly ? "MOVEMENT GUIDE" : "PHOTO + VIDEO"}</span>
+      <img class="${exercise.example ? "form-photo" : ""}" src="${exercise.image}" alt="${exercise.guideOnly ? `${exercise.name} movement guide` : `${exercise.name} proper posture`}" loading="lazy" />
+      <span class="exercise-media-badge"><i class="ph ${exercise.guideOnly ? "ph-book-open" : "ph-images"}"></i> ${exercise.guideOnly ? "MOVEMENT GUIDE" : exercise.generated ? "AI IMAGE + VIDEO" : "PHOTO + VIDEO"}</span>
     </div>
     <div class="exercise-body">
       <span>${exercise.focus}</span>
@@ -592,7 +591,7 @@ const videoPreview = (exercise) => `
   <img src="https://i.ytimg.com/vi/${exercise.videoId}/hqdefault.jpg" alt="${exercise.name} movement demonstration video" />
   <span class="video-shade"></span>
   <button class="video-play" type="button" id="playExerciseVideo" aria-label="Play ${exercise.name} demonstration"><i class="ph-fill ph-play"></i></button>
-  <div class="video-meta"><span>1:12</span><span class="video-track"></span><i class="ph ph-closed-captioning"></i></div>`;
+  `;
 
 const openExercise = (exercise) => {
   if (!exercise) return;
@@ -600,8 +599,24 @@ const openExercise = (exercise) => {
   state.duration = exercise.duration;
   $("#detailTitle").textContent = exercise.name;
   $("#detailMeta").textContent = `${exercise.level} · ${exercise.focus}${exercise.style ? ` · ${exercise.style}` : ""} · ${exercise.equipment}`;
-  $("#detailImage").src = exercise.image;
-  $("#detailImage").alt = `${exercise.name} proper posture`;
+  const media = $("#exerciseDialog .media-compare");
+  media.classList.toggle("form-guide", !!exercise.example);
+  $("#formExample").textContent = exercise.example ? "Example · " + exercise.example + (exercise.generated ? " · AI-generated image" : "") : "";
+  const link = $("#watchDemo");
+  link.hidden = !exercise.videoId;
+  link.href = exercise.videoId ? "https://www.youtube.com/watch?v=" + exercise.videoId : "";
+  const switcher = $("#formPositions");
+  switcher.hidden = !exercise.secondImage;
+  const selectPosition = (index) => {
+    $("#detailImage").src = index ? exercise.secondImage : exercise.image;
+    $("#detailImage").alt = (exercise.example || exercise.name) + (exercise.secondImage ? " · position " + (index + 1) : " form");
+    Array.from(switcher.children).forEach((button, i) => {
+      button.setAttribute("aria-pressed", String(index === i));
+      button.onclick = () => selectPosition(i);
+    });
+  };
+  selectPosition(0);
+
   $("#cueOverlay").innerHTML = exercise.cues.map((cue) => `<span class="cue-pill">${cue}</span>`).join("");
   $("#formChecklist").innerHTML = exercise.cues.map((cue) => `<li><i class="ph-fill ph-check-circle"></i>${cue}</li>`).join("");
   $("#prescriptionText").textContent = exercise.prescription;
@@ -638,6 +653,7 @@ const playVideo = (exercise) => {
   const dialog = $("#exerciseDialog");
   const scrollPosition = dialog.scrollTop;
   const videoFrame = $("#videoFrame");
+  $("#playExerciseVideo").hidden = true;
   videoFrame.insertAdjacentHTML("beforeend", `
     <iframe
       style="z-index: 4"
@@ -680,6 +696,7 @@ const openGuided = () => {
   const exercise = state.activeExercise;
   state.guidedRemaining = state.duration;
   state.guidedRunning = true;
+  $("#guidedImage").classList.toggle("form-photo", !!exercise.example);
   $("#guidedImage").src = exercise.image;
   $("#guidedImage").alt = exercise.guideOnly ? "" : `${exercise.name} proper posture`;
   $("#guidedExerciseName").textContent = exercise.name;

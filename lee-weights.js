@@ -17,7 +17,7 @@ const rows = [
 export const leeWeights = rows.map(([key, name, sets, reps, pounds, cue]) => ({
   id: "lee-" + key, name, sets, reps, pounds,
   level: "Historical routine", focus: key === "squat" ? "Lower body" : "Upper body",
-  equipment: "Weights", guideOnly: true, image: "/icons/lee-weights.svg",
+  equipment: "Weights",
   duration: 45, cues: cue.split(/(?<=\.) /),
   leeSession: "Weight training",
   prescription: sets + " sets × " + (reps === "INF" ? "INF (no fixed reps)" : reps + " reps") + " · " + pounds + " lb",
