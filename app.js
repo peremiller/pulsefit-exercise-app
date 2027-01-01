@@ -1,3 +1,4 @@
+import { leeWeights } from './lee-weights.js';
 import { gymDirectoryMarkup, mountGymDirectory } from './gym-recommendations.js';
 import { createSafeStorage } from './safe-storage.js';
 import { importBodyCardExercises, bodyCardExercise, BODY_CARD_WORKOUTS, BODY_CARD_SOURCE } from './body-card-import.js';
@@ -250,7 +251,7 @@ const HOME_EXERCISES = importBodyCardExercises([
     prescription: "3 holds × 15–20 sec each",
     cues: ["Stack front knee over the ankle", "Keep torso tall", "Hold both hips facing forward"],
   },
-]);
+]).concat(leeWeights);
 
 const CHALLENGES = [
   {
@@ -412,6 +413,17 @@ const leeExercise = (exercise, session) => ({
 });
 
 const renderLeePlans = () => {
+  const weights = $("#leeWeights");
+  weights.innerHTML = [0, 6].map(start => `
+    <article class="plan-card body-card-plan">
+      <span class="eyebrow">EXERCISES ${start + 1}–${start + 6} · SETS × REPS · LB</span>
+      <ul class="body-card-movements">${leeWeights.slice(start, start + 6).map(item => `
+        <li><button type="button" data-weight="${item.id}"><span>${item.name}</span>
+          <strong>${item.sets} × ${item.reps} · ${item.pounds} lb</strong></button></li>`).join("")}</ul>
+    </article>`).join("");
+  weights.querySelectorAll("[data-weight]").forEach(button => button.addEventListener("click", () => {
+    openExercise(leeWeights.find(item => item.id === button.dataset.weight));
+  }));
   const grid = $("#leePlans");
   grid.innerHTML = LEE_SESSIONS.map((title, session) => `
     <article class="plan-card body-card-plan">
@@ -535,6 +547,7 @@ const exerciseCard = (exercise) => `
     <div class="exercise-body">
       <span>${exercise.focus}</span>
       <h3>${exercise.name}</h3>
+      ${exercise.leeSession ? `<small class="body-card-tag">Bruce Lee · ${exercise.prescription}</small>` : ""}
       ${LEE_TARGETS.has(exercise.id) ? `<small class="body-card-tag">Bruce Lee · Bodyweight</small>` : ""}
       ${exercise.bodyCard ? `<small class="body-card-tag">Body Card · ${exercise.bodyCardRecords[0].prescription}</small>` : ""}
       <p>${exercise.level} · ${exercise.style ? `${exercise.style} · ` : ""}${exercise.equipment}</p>
@@ -544,8 +557,8 @@ const exerciseCard = (exercise) => `
 const renderExercises = () => {
   const query = $("#exerciseSearch").value.trim().toLowerCase();
   const items = HOME_EXERCISES.filter((exercise) => {
-    const matchesFilter = (state.filter === "Bruce Lee" && LEE_TARGETS.has(exercise.id)) || state.filter === "All" || exercise.focus === state.filter || exercise.style === state.filter || (state.filter === "Body Card" && exercise.bodyCard);
-    const matchesQuery = !query || `${exercise.name} ${exercise.focus} ${exercise.style || ""} ${exercise.equipment} ${exercise.bodyCard ? "Body Card" : ""} ${LEE_TARGETS.has(exercise.id) ? "Bruce Lee bodyweight" : ""} ${exercise.cues.join(" ")}`.toLowerCase().includes(query);
+    const matchesFilter = (state.filter === "Bruce Lee" && (LEE_TARGETS.has(exercise.id) || exercise.leeSession)) || state.filter === exercise.equipment || state.filter === "All" || exercise.focus === state.filter || exercise.style === state.filter || (state.filter === "Body Card" && exercise.bodyCard);
+    const matchesQuery = !query || `${exercise.name} ${exercise.leeSession ? "Bruce Lee weight training " + exercise.prescription : ""} ${exercise.focus} ${exercise.style || ""} ${exercise.equipment} ${exercise.bodyCard ? "Body Card" : ""} ${LEE_TARGETS.has(exercise.id) ? "Bruce Lee bodyweight" : ""} ${exercise.cues.join(" ")}`.toLowerCase().includes(query);
     return matchesFilter && matchesQuery;
   });
 
@@ -556,7 +569,7 @@ const renderExercises = () => {
   $$("[data-exercise]").forEach((card) => {
     const activate = () => {
       let exercise = HOME_EXERCISES.find((item) => item.id === card.dataset.exercise);
-      if (state.filter === "Bruce Lee" || (LEE_TARGETS.has(exercise.id) && query.includes("bruce"))) {
+      if (LEE_TARGETS.has(exercise.id) && (state.filter === "Bruce Lee" || query.includes("bruce"))) {
         exercise = leeExercise(exercise, 1);
       } else if (state.filter === "Body Card") {
         const record = exercise.bodyCardRecords[0];
@@ -606,7 +619,7 @@ const openExercise = (exercise) => {
 
   if (exercise.leeSession) {
     $("#bodyCardSource").hidden = false;
-    $("#bodyCardSource").textContent = "Bruce Lee · " + exercise.leeSession + " · " + exercise.prescription;
+    $("#bodyCardSource").textContent = "Bruce Lee · " + exercise.leeSession + (exercise.equipment === "Weights" ? " · Historical load, not a personal target." : " · " + exercise.prescription);
   }
 
   const favorite = state.favorites.includes(exercise.id);
@@ -668,7 +681,7 @@ const openGuided = () => {
   state.guidedRemaining = state.duration;
   state.guidedRunning = true;
   $("#guidedImage").src = exercise.image;
-  $("#guidedImage").alt = `${exercise.name} proper posture`;
+  $("#guidedImage").alt = exercise.guideOnly ? "" : `${exercise.name} proper posture`;
   $("#guidedExerciseName").textContent = exercise.name;
   $("#guidedTimer").textContent = state.guidedRemaining;
   $("#guidedCue").textContent = exercise.cues[0];
@@ -706,7 +719,7 @@ const completeGuided = () => {
   if ($("#exerciseDialog").open) closeExercise();
   state.completedMovements = (state.completedMovements + 1) % 4;
   state.workouts.unshift({
-    name: `Home · ${exercise.name}`,
+    name: `${exercise.equipment === "Weights" ? "Weights" : "Home"} · ${exercise.name}`,
     date: Date.now(),
     min: Math.max(1, Math.round(state.duration / 60)),
     vol: 0,
