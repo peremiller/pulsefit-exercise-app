@@ -17,3 +17,20 @@
 .rhythm-recovery { border-top: 1px solid #a3b8bd; margin-top: 20px; padding-top: 16px; }
 .rhythm-recovery ul { padding-left: 22px; line-height: 1.7; }
 #movementRhythm :focus-visible, #movementToday :focus-visible { outline: 3px solid #067d70; outline-offset: 3px; }
+.daily-schedule { margin: 20px 0; padding: clamp(12px,2vw,20px); border: 1px solid #a3b8bd; border-radius: 14px; min-width: 0; }
+.daily-schedule h3, .daily-schedule h4 { margin: 8px 0; }
+.daily-date-controls { display:flex; align-items:end; gap:12px; flex-wrap:wrap; margin:16px 0; }
+.daily-schedule label { display:flex; flex-direction:column; gap:6px; font-size:14px; font-weight:700; min-width:0; }
+.daily-schedule input { font:inherit; color:#123044; background:#fff; border:1px solid #6a858c; border-radius:8px; padding:10px; min-width:0; max-width:100%; min-height:44px; }
+.daily-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.daily-actions button, .daily-schedule [data-daily-use], .rhythm-day button { min-height:44px; white-space:normal; }
+.daily-recommendation { border-left:4px solid #125645; padding:10px 12px; margin:12px 0 20px; }
+.daily-recommendation p { margin:6px 0; }
+.daily-entry { border:1px solid #a3b8bd; border-radius:10px; padding:12px; margin:8px 0; overflow-wrap:anywhere; }
+.daily-entry p { margin:6px 0; }
+.daily-form { display:grid; gap:12px; grid-template-columns:minmax(0,2fr) minmax(0,1fr); margin:16px 0; }
+.daily-form h4, .daily-form .daily-actions { grid-column:1 / -1; }
+.daily-schedule [role=status] { margin:8px 0; }
+.daily-today-list { padding-left:20px; overflow-wrap:anywhere; margin:6px 0; }
+.daily-schedule button[hidden] {display:none;}
+@media(max-width:550px){.daily-form{grid-template-columns:minmax(0,1fr);} .daily-date-controls{align-items:stretch;}.daily-date-controls label{width:100%;}}

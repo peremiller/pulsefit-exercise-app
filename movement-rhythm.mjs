@@ -1,3 +1,4 @@
+import { mountDailySchedule } from "./daily-schedule.mjs";
 // Sunday-based calendar in Philippine time. UTC arithmetic is used only on date labels.
 const DAY = 86400000;
 const START = Date.UTC(2027, 0, 3);
@@ -67,10 +68,11 @@ export function mountMovementRhythm() {
   let currentDay = philippineDay();
   let selectedWeek = weekStart(currentDay);
   let feeling = '';
-  today.innerHTML = '<span class="section-label">OPTIONAL MOVEMENT</span><h2>Move for enjoyment</h2><p data-rhythm-today></p><p class="muted" data-rhythm-alt></p><a class="soft-button" href="/plan#movementRhythm">Open weekly movement rhythm</a>';
+  today.innerHTML = '<span class="section-label">OPTIONAL MOVEMENT</span><h2>Move for enjoyment</h2><p data-rhythm-today></p><p class="muted" data-rhythm-alt></p><div data-daily-today-entries></div><a class="soft-button" href="/plan#movementRhythm">Open weekly movement rhythm</a>';
   plan.innerHTML = `<span class="section-label">FLEXIBLE MOVEMENT · PHILIPPINE TIME</span>
     <h2 id="movementTitle">Weekly movement rhythm</h2>
     <p>Move for enjoyment, make room for recovery. Every activity is optional; no quotas or catch-up days.</p>
+    <section class="daily-schedule" id="dailySchedule" aria-labelledby="dailyScheduleTitle"></section>
     <fieldset class="rhythm-readiness"><legend>How are you feeling today?</legend>
       <label><input type="radio" name="rhythm-feeling" value="energetic"> Energetic and comfortable</label>
       <label><input type="radio" name="rhythm-feeling" value="okay"> Feeling okay</label>
@@ -89,6 +91,7 @@ export function mountMovementRhythm() {
       <li>Never feel obligated to make up missed activities.</li>
     </ul><p>Rest is a valuable part of the routine. Seek medical attention for persistent or worsening pain.</p></aside>
     <p class="muted">A fresh combination appears each Sunday (Philippine time). The weekly planning reminder remains separate from this app.</p>`;
+  const daily = mountDailySchedule({root: plan.querySelector("#dailySchedule"),todayRoot: today.querySelector("[data-daily-today-entries]"),currentDay,suggest: day=>movementWeek(weekStart(day))[new Date(day).getUTCDay()]});
   function render() {
     plan.querySelector('[data-rhythm-range]').textContent = range(selectedWeek);
     const container = plan.querySelector('[data-rhythm-days]');
@@ -100,7 +103,8 @@ export function mountMovementRhythm() {
       const heading = document.createElement('h4'); heading.textContent = label(item.day) + (item.day===currentDay?' · Today':'');
       const main = document.createElement('p'); main.textContent = item.activity;
       const alt = document.createElement('p'); alt.className='muted'; alt.textContent = 'Alternative: ' + item.alternative;
-      article.append(heading,main,alt); container.append(article);
+      const schedule = document.createElement("button");schedule.type="button";schedule.className="soft-button";schedule.textContent="Plan this day";schedule.setAttribute("aria-label","Plan "+label(item.day));schedule.onclick=()=>daily.select(item.day,{focus:true});
+      article.append(heading,main,alt,schedule); container.append(article);
     }
     const item = movementWeek(weekStart(currentDay))[new Date(currentDay).getUTCDay()];
     today.querySelector('[data-rhythm-today]').textContent = item.activity + '.';
@@ -119,6 +123,7 @@ export function mountMovementRhythm() {
     if(next===currentDay) return;
     const follow = selectedWeek===weekStart(currentDay);
     currentDay=next;
+    daily.setToday(next);
     if(follow) selectedWeek=weekStart(next);
     feeling='';
     plan.querySelectorAll('input[name="rhythm-feeling"]').forEach(input=>input.checked=false);
