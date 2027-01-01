@@ -1,3 +1,4 @@
+import { weeklyPlan } from './lee-week.js';
 import { withFormGuide } from './form-guides.js';
 import { leeWeights } from './lee-weights.js';
 import { gymDirectoryMarkup, mountGymDirectory } from './gym-recommendations.js';
@@ -287,6 +288,7 @@ const browserStore = createSafeStorage(() => window.localStorage);
 const safeRead = (key, fallback) => browserStore.read(key, fallback);
 
 const state = {
+  leeLog: safeRead("pf_lee_sets", {}),
   workouts: safeRead("pulsefit2", []),
   cardio: safeRead("pf_cardio", []),
   body: safeRead("pf_body", []),
@@ -310,6 +312,7 @@ const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
 const saveState = () => browserStore.saveMany({
+  pf_lee_sets: state.leeLog,
   pulsefit2: state.workouts,
   pf_cardio: state.cardio,
   pf_body: state.body,
@@ -621,6 +624,10 @@ const openExercise = (exercise) => {
   $("#formChecklist").innerHTML = exercise.cues.map((cue) => `<li><i class="ph-fill ph-check-circle"></i>${cue}</li>`).join("");
   $("#prescriptionText").textContent = exercise.prescription;
   $("#durationValue").textContent = state.duration;
+  $(".movement-progress").hidden = !!exercise.weekly;
+  $("#guidedRound").textContent = exercise.weekly ? "Set " + exercise.weekly.n + " of 2" : "Guided set";
+  $("#startGuidedSet").disabled = !!exercise.weekly && !exercise.weekly.n;
+  $("#startGuidedSet").textContent = exercise.weekly ? (exercise.weekly.n ? "Start set " + exercise.weekly.n + " of 2" : "Both sets complete") : "Start guided set";
   $("#movementCount").textContent = Math.min(4, state.completedMovements + 1);
   $("#exerciseDialog .posture-panel").hidden = !!exercise.guideOnly;
   $("#exerciseDialog .media-compare").classList.toggle("guide-only", !!exercise.guideOnly);
@@ -734,6 +741,7 @@ const completeGuided = () => {
   const exercise = state.activeExercise;
   closeGuided();
   if ($("#exerciseDialog").open) closeExercise();
+  if (exercise.weekly) { weekly.complete(exercise); return; }
   state.completedMovements = (state.completedMovements + 1) % 4;
   state.workouts.unshift({
     name: `${exercise.equipment === "Weights" ? "Weights" : "Home"} · ${exercise.name}`,
@@ -786,7 +794,7 @@ const renderProgress = () => {
   $("#workoutHistory").innerHTML = state.workouts.length
     ? state.workouts.slice(0, 12).map((item) => `
       <div class="history-item">
-        <div><strong>${item.name}</strong><small>${formatDate(item.date)} · ${item.min || 1} min</small></div>
+        <div><strong>${item.name}</strong><small>${formatDate(item.date)} · ${item.leeKey ? "12 sets" : (item.min || 1) + " min"}</small></div>
         <span>${item.vol ? `${formatNumber(item.vol)} kg` : '<i class="ph ph-check-circle"></i>'}</span>
       </div>`).join("")
     : '<div class="empty-state">Complete a guided set or workout to begin your history.</div>';
@@ -819,6 +827,7 @@ const goPage = (target, updateHistory = true) => {
     else item.removeAttribute("aria-current");
   });
   if (updateHistory) history.pushState({ page: valid }, "", valid === "today" ? "/" : `/${valid}`);
+  if (valid === "plan" || valid === "progress") weekly.refresh();
   document.title = `${valid[0].toUpperCase() + valid.slice(1)} · PulseFit`;
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
@@ -938,6 +947,20 @@ const bindEvents = () => {
     showToast(saved ? "Body measurement saved." : storageWarning);
   });
 };
+
+const weekly = weeklyPlan({
+  exercises: HOME_EXERCISES, log: state.leeLog, open: openExercise,
+  save(key, title, finished) {
+    const index = state.workouts.findIndex(item => item.leeKey === key);
+    if (finished && index < 0) {
+      state.workouts.unshift({leeKey:key, name:"Bruce Lee · " + title, date:Date.now(), min:0, vol:0, muscles:[]});
+    } else if (!finished && index >= 0) state.workouts.splice(index, 1);
+    const saved = saveState();
+    renderStats();
+    renderProgress();
+    showToast(saved ? (finished ? "Weekly session complete" : "Set progress saved") : storageWarning);
+  },
+});
 
 const init = () => {
   renderDateAndGreeting();
