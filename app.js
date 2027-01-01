@@ -53,6 +53,15 @@ const PLANS = [
   },
 ];
 
+const LEE_SESSIONS = ["Quick practice", "Full session"];
+// Each pair of targets is ordered by session. Keep the library defaults independent.
+const LEE_TARGETS = new Map([
+  ["bodyweight-squat", ["2 × 8", "3 × 10"]],
+  ["push-up", ["2 × 5", "3 × 10"]],
+  ["sit-up", ["2 × 6", "5 × 12"]],
+  ["calf-raise", ["2 × 10", "5 × 20"]],
+]);
+
 const HOME_EXERCISES = importBodyCardExercises([
   {
     id: "bodyweight-squat",
@@ -77,6 +86,18 @@ const HOME_EXERCISES = importBodyCardExercises([
     duration: 40,
     prescription: "3 sets × 8 reps",
     cues: ["Hands under shoulders", "Body stays in one line", "Elbows angle back"],
+  },
+  {
+    id: "sit-up",
+    name: "Sit-up",
+    level: "Intermediate",
+    focus: "Core",
+    equipment: "No equipment",
+    guideOnly: true,
+    image: "/icons/sit-up.svg",
+    duration: 45,
+    prescription: "2 sets × 6 reps",
+    cues: ["Lie on your back with knees bent and feet flat.", "Cross your arms over your chest and curl up toward your knees.", "Lower slowly without swinging."],
   },
   {
     id: "forearm-plank",
@@ -383,6 +404,30 @@ const renderPlans = () => {
   });
 };
 
+const leeExercise = (exercise, session) => ({
+  ...exercise,
+  leeSession: LEE_SESSIONS[session],
+  prescription: LEE_TARGETS.get(exercise.id)[session] + " reps",
+  equipment: "No equipment",
+});
+
+const renderLeePlans = () => {
+  const grid = $("#leePlans");
+  grid.innerHTML = LEE_SESSIONS.map((title, session) => `
+    <article class="plan-card body-card-plan">
+      <span class="eyebrow">BRUCE LEE · BODYWEIGHT</span>
+      <h3>${title}</h3><p>${session === 0 ? "Reduced volume · 8 sets" : "1965 adaptation · 16 sets"}</p>
+      <ul class="body-card-movements">${Array.from(LEE_TARGETS, ([id, targets]) => {
+        const exercise = HOME_EXERCISES.find(item => item.id === id);
+        return `<li><button type="button" data-lee="${id}" data-session="${session}"><span>${exercise.name}</span><strong>${targets[session]}</strong></button></li>`;
+      }).join("")}</ul>
+    </article>`).join("");
+  grid.querySelectorAll("[data-lee]").forEach(button => button.addEventListener("click", () => {
+    const exercise = HOME_EXERCISES.find(item => item.id === button.dataset.lee);
+    openExercise(leeExercise(exercise, Number(button.dataset.session)));
+  }));
+};
+
 const renderBodyCardPlans = () => {
   $("#bodyCardPlanGrid").innerHTML = Object.entries(BODY_CARD_WORKOUTS).map(([id, workout]) => `
     <article class="plan-card body-card-plan">
@@ -408,7 +453,7 @@ const challengeExercisesForDay = (challenge, day) => {
 
 const challengeExerciseButton = (exercise) => `
   <button class="challenge-exercise" type="button" data-challenge-exercise="${exercise.id}" aria-label="View ${exercise.name} proper posture and video">
-    <img src="${exercise.image}" alt="${exercise.guideOnly ? "Body Card movement guide" : `${exercise.name} proper posture`}" loading="lazy" />
+    <img src="${exercise.image}" alt="${exercise.guideOnly ? `${exercise.name} movement guide` : `${exercise.name} proper posture`}" loading="lazy" />
     <span class="challenge-exercise-copy">
       <small><i class="ph ph-images"></i> POSTURE + VIDEO</small>
       <strong>${exercise.name}</strong>
@@ -484,12 +529,13 @@ const renderChallenges = () => {
 const exerciseCard = (exercise) => `
   <article class="exercise-card" tabindex="0" role="button" data-exercise="${exercise.id}" aria-label="Open ${exercise.name} form guide">
     <div class="exercise-image">
-      <img src="${exercise.image}" alt="${exercise.guideOnly ? "Body Card movement guide" : `${exercise.name} proper posture`}" loading="lazy" />
+      <img src="${exercise.image}" alt="${exercise.guideOnly ? `${exercise.name} movement guide` : `${exercise.name} proper posture`}" loading="lazy" />
       <span class="exercise-media-badge"><i class="ph ${exercise.guideOnly ? "ph-book-open" : "ph-images"}"></i> ${exercise.guideOnly ? "MOVEMENT GUIDE" : "PHOTO + VIDEO"}</span>
     </div>
     <div class="exercise-body">
       <span>${exercise.focus}</span>
       <h3>${exercise.name}</h3>
+      ${LEE_TARGETS.has(exercise.id) ? `<small class="body-card-tag">Bruce Lee · Bodyweight</small>` : ""}
       ${exercise.bodyCard ? `<small class="body-card-tag">Body Card · ${exercise.bodyCardRecords[0].prescription}</small>` : ""}
       <p>${exercise.level} · ${exercise.style ? `${exercise.style} · ` : ""}${exercise.equipment}</p>
     </div>
@@ -498,8 +544,8 @@ const exerciseCard = (exercise) => `
 const renderExercises = () => {
   const query = $("#exerciseSearch").value.trim().toLowerCase();
   const items = HOME_EXERCISES.filter((exercise) => {
-    const matchesFilter = state.filter === "All" || exercise.focus === state.filter || exercise.style === state.filter || (state.filter === "Body Card" && exercise.bodyCard);
-    const matchesQuery = !query || `${exercise.name} ${exercise.focus} ${exercise.style || ""} ${exercise.equipment} ${exercise.bodyCard ? "Body Card" : ""} ${exercise.cues.join(" ")}`.toLowerCase().includes(query);
+    const matchesFilter = (state.filter === "Bruce Lee" && LEE_TARGETS.has(exercise.id)) || state.filter === "All" || exercise.focus === state.filter || exercise.style === state.filter || (state.filter === "Body Card" && exercise.bodyCard);
+    const matchesQuery = !query || `${exercise.name} ${exercise.focus} ${exercise.style || ""} ${exercise.equipment} ${exercise.bodyCard ? "Body Card" : ""} ${LEE_TARGETS.has(exercise.id) ? "Bruce Lee bodyweight" : ""} ${exercise.cues.join(" ")}`.toLowerCase().includes(query);
     return matchesFilter && matchesQuery;
   });
 
@@ -510,7 +556,9 @@ const renderExercises = () => {
   $$("[data-exercise]").forEach((card) => {
     const activate = () => {
       let exercise = HOME_EXERCISES.find((item) => item.id === card.dataset.exercise);
-      if (state.filter === "Body Card") {
+      if (state.filter === "Bruce Lee" || (LEE_TARGETS.has(exercise.id) && query.includes("bruce"))) {
+        exercise = leeExercise(exercise, 1);
+      } else if (state.filter === "Body Card") {
         const record = exercise.bodyCardRecords[0];
         const index = BODY_CARD_WORKOUTS[record.workoutId].exercises.findIndex(([name]) => name === record.name);
         exercise = bodyCardExercise(HOME_EXERCISES, record.workoutId, index);
@@ -551,10 +599,15 @@ const openExercise = (exercise) => {
   $("#exerciseDialog .video-panel .media-heading span").textContent = exercise.guideOnly ? "Movement notes" : "Movement demo";
   $("#videoFrame").classList.toggle("movement-notes", !!exercise.guideOnly);
   $("#videoFrame").innerHTML = exercise.guideOnly
-    ? `<div><span class="eyebrow">BODY CARD</span><h2>${exercise.name}</h2><p>${exercise.cues.join(" ")}</p><p><strong>Equipment:</strong> ${exercise.equipment}</p></div>`
+    ? `<div><span class="eyebrow">${exercise.leeSession ? "BRUCE LEE" : exercise.bodyCard ? "BODY CARD" : "BODYWEIGHT"}</span><h2>${exercise.name}</h2><p>${exercise.cues.join(" ")}</p><p><strong>Equipment:</strong> ${exercise.equipment}</p></div>`
     : videoPreview(exercise);
   $("#bodyCardSource").hidden = !exercise.bodyCard;
   $("#bodyCardSource").innerHTML = exercise.bodyCard ? `<a href="${BODY_CARD_SOURCE}" target="_blank" rel="noopener noreferrer">From Body Card training ↗</a>${exercise.bodyCardWorkout ? `<p>Current routine: ${exercise.bodyCardWorkout}</p>` : ""}<ul>${exercise.bodyCardRecords.map((record) => `<li><strong>${record.workoutName} · ${record.prescription}</strong><br>${record.cue}</li>`).join("")}</ul>` : "";
+
+  if (exercise.leeSession) {
+    $("#bodyCardSource").hidden = false;
+    $("#bodyCardSource").textContent = "Bruce Lee · " + exercise.leeSession + " · " + exercise.prescription;
+  }
 
   const favorite = state.favorites.includes(exercise.id);
   $("#favoriteExercise").classList.toggle("is-saved", favorite);
@@ -862,6 +915,7 @@ const init = () => {
   renderStats();
   renderWater();
   renderPlans();
+  renderLeePlans();
   renderBodyCardPlans();
   renderChallenges();
   renderExercises();
