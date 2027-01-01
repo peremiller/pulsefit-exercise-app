@@ -1531,3 +1531,11 @@ html :is(.tabs,.toolbar,.filter-bar,.filters,.actions,.button-row,.dialog-action
   .app-header .replica-link { font-size: 12px; }
   .app-header .brand-lockup { gap: 5px; }
 }
+
+#military { scroll-margin-top: 92px; }
+#military .lee-days { grid-template-columns: repeat(7,minmax(0,1fr)); }
+#military .lee-days button { font-size:14px; }
+#military .lee-days small {font-size:10px}
+#finishMilitary, #connectProgress { color:#fff; background:#125645; padding:12px 16px; border-radius:12px; margin:8px 0; }
+#militaryScore { color: inherit; display:inline-block; padding:10px 0; }
+@media(max-width:390px){#military .lee-days {gap:3px} #military.surface{padding:14px}}

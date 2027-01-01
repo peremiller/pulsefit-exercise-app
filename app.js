@@ -1,3 +1,5 @@
+import { militaryPlan } from "./military.js";
+import { connectProgress } from "./progress-sync.js";
 import { weeklyPlan } from './lee-week.js';
 import { withFormGuide } from './form-guides.js';
 import { leeWeights } from './lee-weights.js';
@@ -311,7 +313,7 @@ if (state.water.d !== todayKey()) state.water = { d: todayKey(), ml: 0 };
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 
-const saveState = () => browserStore.saveMany({
+const persist = () => browserStore.saveMany({
   pf_lee_sets: state.leeLog,
   pulsefit2: state.workouts,
   pf_cardio: state.cardio,
@@ -321,6 +323,13 @@ const saveState = () => browserStore.saveMany({
   pf_favorites: state.favorites,
   pf_completed_movements: state.completedMovements,
 });
+let syncProgress = () => {};
+const saveState = () => {
+  const saved = persist();
+  if (saved) syncProgress();
+  return saved;
+};
+const escapeText = value => String(value).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 const storageWarning = "Change is visible here, but was not fully saved. Browser storage is unavailable or an existing record needs recovery.";
 
 const formatNumber = (value) => new Intl.NumberFormat().format(value);
@@ -765,8 +774,8 @@ const renderCardio = () => {
   $("#cardioFeed").innerHTML = state.cardio.length
     ? state.cardio.slice(0, 6).map((item) => `
       <div class="history-item">
-        <div><strong>${item.type} · ${Number(item.km).toFixed(1)} km</strong><small>${formatDate(item.date)}</small></div>
-        <span>${item.min} min</span>
+        <div><strong>${escapeText(item.type)} · ${Number(item.km).toFixed(1)} km</strong><small>${formatDate(item.date)}</small></div>
+        <span>${Number(item.min)} min</span>
       </div>`).join("")
     : '<div class="empty-state">Your first cardio session will appear here.</div>';
 };
@@ -794,7 +803,7 @@ const renderProgress = () => {
   $("#workoutHistory").innerHTML = state.workouts.length
     ? state.workouts.slice(0, 12).map((item) => `
       <div class="history-item">
-        <div><strong>${item.name}</strong><small>${formatDate(item.date)} · ${item.leeKey ? "12 sets" : (item.min || 1) + " min"}</small></div>
+        <div><strong>${escapeText(item.name)}</strong><small>${formatDate(item.date)} · ${item.leeKey ? "12 sets" : item.militaryDay != null ? "5 movements" : (Number(item.min) || 1) + " min"}</small></div>
         <span>${item.vol ? `${formatNumber(item.vol)} kg` : '<i class="ph ph-check-circle"></i>'}</span>
       </div>`).join("")
     : '<div class="empty-state">Complete a guided set or workout to begin your history.</div>';
@@ -810,6 +819,7 @@ const renderBadges = () => {
     ["ph-mountains", "10,000 kg", totalVolume >= 10000],
     ["ph-calendar-check", "7 training days", uniqueDays >= 7],
     ["ph-drop", "Hydration goal", state.water.ml >= 2000],
+    ["ph-medal", "Military challenge", state.challenges.military28?.length === 28],
     ["ph-medal", "30-day challenge", Object.values(state.challenges).some((days) => days.length >= 30)],
   ];
   $("#badgeGrid").innerHTML = badges.map(([icon, label, earned]) => `
@@ -829,7 +839,8 @@ const goPage = (target, updateHistory = true) => {
   if (updateHistory) history.pushState({ page: valid }, "", valid === "today" ? "/" : `/${valid}`);
   if (valid === "plan" || valid === "progress") weekly.refresh();
   document.title = `${valid[0].toUpperCase() + valid.slice(1)} · PulseFit`;
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (valid === "plan" && location.hash === "#military") $("#military").scrollIntoView();
+  else window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
 const pathToPage = () => location.pathname.split("/").filter(Boolean)[0] || "today";
@@ -962,6 +973,29 @@ const weekly = weeklyPlan({
   },
 });
 
+const renderMilitary = militaryPlan(state, () => {
+  const saved = saveState();
+  renderStats();
+  renderProgress();
+  showToast(saved ? "Challenge updated" : storageWarning);
+});
+
+function applyProgress(data) {
+  for (const key of Object.keys(state.leeLog)) delete state.leeLog[key];
+  Object.assign(state.leeLog, data.leeLog);
+  state.challenges = data.challenges;
+  state.workouts = data.workouts;
+  state.cardio = data.cardio;
+  const saved = persist();
+  weekly.refresh();
+  renderMilitary();
+  renderStats();
+  renderProgress();
+  renderChallenges();
+  renderCardio();
+  return saved;
+}
+
 const init = () => {
   renderDateAndGreeting();
   renderTodaySession();
@@ -969,6 +1003,7 @@ const init = () => {
   renderWater();
   renderPlans();
   renderLeePlans();
+  renderMilitary();
   renderBodyCardPlans();
   renderChallenges();
   renderExercises();
@@ -979,6 +1014,26 @@ const init = () => {
   mountGymDirectory($("#gymDirectory"));
   bindEvents();
   enableInstallExperience();
+  if (location.hostname.endsWith(".chatgpt.site")) {
+    const link = $(".header-actions .replica-link");
+    link.href = "https://pulsefit-exercise-app.vercel.app/";
+    link.textContent = "Original ↗";
+    link.title = "Open the original PulseFit";
+    // Check the production shell while idle. Leave timers and unfinished forms alone.
+    const bundle = document.querySelector('script[type="module"][src]')?.getAttribute("src");
+    const idle = () => !document.hidden && navigator.onLine && !document.querySelector("dialog[open]") &&
+      ![...document.querySelectorAll("input:not([type=checkbox])")].some(input => input.value !== input.defaultValue);
+    setInterval(async () => {
+      if (!bundle || !idle()) return;
+      try {
+        const response = await fetch("/plan", { cache: "no-store" });
+        if (!response.ok) return;
+        const next = (await response.text()).match(/<script type="module"[^>]*src="(\/assets\/[^"]+\.js)"/)?.[1];
+        if (next && next !== bundle && idle()) location.reload();
+      } catch { /* Keep the offline copy until the next successful check. */ }
+    }, 60000);
+  }
+  syncProgress = connectProgress(state, applyProgress, () => browserStore.inaccessible || browserStore.protectedKeys.size > 0);
   goPage(pathToPage(), false);
 };
 

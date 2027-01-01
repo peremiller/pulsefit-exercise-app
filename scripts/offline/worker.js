@@ -84,9 +84,13 @@ function selected(request){
  return files.has(url.pathname)?{path:url.pathname}:null;
 }
 self.addEventListener('fetch',event=>{
+ if(new URL(event.request.url).pathname.match(/^\/(signin-with-chatgpt|signout-with-chatgpt|callback)$/))return;
  const selectedFile=selected(event.request);if(!selectedFile)return;
  event.respondWith((async()=>{
   if(selectedFile.redirect)return new Response(null,{status:308,headers:{...selectedFile.headers,Location:new URL(selectedFile.redirect,ORIGIN).href}});
+  if(event.request.mode==='navigate' && self.navigator?.onLine){
+   try{const latest=await fetch(event.request);if(latest.ok)return latest;}catch{}
+  }
   const cache=await caches.open(CACHE);const cached=await cache.match(selectedFile.path);
   if(cached){
    const responseHeaders=new Headers(cached.headers);for(const [name,value] of Object.entries(selectedFile.headers||{}))responseHeaders.set(name,value);

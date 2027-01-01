@@ -61,7 +61,7 @@ export function weeklyPlan({ exercises, log, open, save }) {
       }).join("")}
       ${count(week,selected) === total(selected) ? "<strong>Session complete ✓</strong>" : ""}`
       : `<h3>${title(selected)} · Rest day</h3><p>No scheduled sets. Your next workout is ${selected === "tue" ? "Wednesday" : selected === "thu" ? "Friday" : "Monday"}.</p>`}
-      <p>Progress stays in this browser. Each Monday starts a new week.</p>`;
+      <p>Connect both sites in Progress to sync sets. Each Monday starts a new week.</p>`;
   }
   function update(key, id, n, done) {
     const entries = new Set(log[key] || []);
