@@ -1524,3 +1524,10 @@ html :is(.tabs,.toolbar,.filter-bar,.filters,.actions,.button-row,.dialog-action
  .lee-row {font-size:14px;gap:3px}
  .lee-row small {font-size:12px}
 }
+
+.replica-link { color: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; text-underline-offset: 4px; padding: 10px 2px; }
+@media (max-width: 390px) {
+  .app-header .header-actions { gap: 5px; }
+  .app-header .replica-link { font-size: 12px; }
+  .app-header .brand-lockup { gap: 5px; }
+}
